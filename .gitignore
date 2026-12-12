@@ -1,5 +1,7 @@
-node_modules/
+# Local data from the old server version
+data/
 *.db
-server/uploads/*
-!server/uploads/.gitkeep
+server/uploads/
+league-export.json
+node_modules/
 .env

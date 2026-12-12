@@ -1,0 +1,29 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAdmin() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // Everyone can read the league. Only admins can change it.
+    match /league/data {
+      allow get: if true;
+      allow create, update: if isAdmin();
+    }
+
+    match /images/{imageId} {
+      allow get: if true;
+      allow create: if isAdmin()
+        && request.resource.data.data is string
+        && request.resource.data.data.size() < 900000;
+      allow delete: if isAdmin();
+    }
+
+    // Add admins by hand in the Firebase console. A user can only check themselves.
+    match /admins/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+  }
+}

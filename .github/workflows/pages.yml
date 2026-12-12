@@ -22,19 +22,8 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Generate sample data (only if static-data/ is not committed)
-        run: |
-          if [ ! -d static-data ]; then
-            npm ci
-            npm run seed
-            node scripts/pages.js export
-          fi
-      - run: node scripts/pages.js build
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: public
       - uses: actions/deploy-pages@v4
         id: deploy
