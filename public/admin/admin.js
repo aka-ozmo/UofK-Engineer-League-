@@ -22,9 +22,12 @@ const api = async (request, { method = 'GET', body } = {}) => {
 };
 
 const signInError = e => {
+    if (['auth/invalid-credential', 'auth/invalid-email', 'auth/user-not-found', 'auth/wrong-password'].includes(e.code)) return 'Invalid email or password';
     if (e.code === 'auth/too-many-requests') return 'Too many attempts. Try again later.';
     if (e.code === 'auth/network-request-failed') return 'Could not reach Firebase. Check your connection.';
-    return e.code ? 'Invalid email or password' : e.message;
+    if (e.code === 'permission-denied') return 'Signed in, but Firestore refused access. Publish the rules from firestore.rules. (permission-denied)';
+    // Anything else is a setup problem, so show what Firebase actually said.
+    return e.code ? `${e.message} (${e.code})` : e.message;
 };
 
 if (location.pathname.endsWith('/login.html')) {
