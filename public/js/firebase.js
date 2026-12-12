@@ -1,4 +1,4 @@
-// Firebase Analytics for the public pages.
+// Shared Firebase app, with Analytics.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
 import { getAnalytics, isSupported } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-analytics.js';
 
@@ -13,5 +13,5 @@ const firebaseConfig = {
     measurementId: 'G-KQHC5BL3VB'
 };
 
-const app = initializeApp(firebaseConfig);
+export const app = initializeApp(firebaseConfig);
 isSupported().then(ok => { if (ok) getAnalytics(app); });

@@ -1,12 +1,45 @@
-const api = async (url, opt = {}) => { const r = await fetch(url, opt); const data = await r.json().catch(() => ({})); if (!r.ok) throw new Error(data.error || 'Request failed'); return data };
-if (location.pathname.endsWith('/login.html') || location.pathname.endsWith('/admin/login.html')) { document.querySelector('#loginForm')?.addEventListener('submit', async e => { e.preventDefault(); const f = new FormData(e.target); try { await api('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: f.get('email'), password: f.get('password') }) }); location.href = 'dashboard.html' } catch (err) { document.querySelector('#loginError').textContent = err.message } }) }
-if (location.pathname.endsWith('/dashboard.html')) { initAdmin().catch(async e => { if (e.message.includes('auth')) location.href = 'login.html' }) }
+const firebaseAuth = import('./auth.js');
+const api = async (url, opt = {}) => {
+    const token = await (await firebaseAuth).getToken();
+    const headers = { ...opt.headers, ...(token && { Authorization: `Bearer ${token}` }) };
+    const r = await fetch(url, { ...opt, headers });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error(data.error || 'Request failed'), { status: r.status });
+    return data;
+};
+
+const signInError = e => {
+    if (e.code === 'auth/too-many-requests') return 'Too many attempts. Try again later.';
+    if (e.code === 'auth/network-request-failed') return 'Could not reach Firebase. Check your connection.';
+    return e.code ? 'Invalid email or password' : e.message;
+};
+
+if (location.pathname.endsWith('/login.html')) {
+    document.querySelector('#loginForm')?.addEventListener('submit', async e => {
+        e.preventDefault();
+        const f = new FormData(e.target);
+        try {
+            const { login, logout } = await firebaseAuth;
+            await login(f.get('email'), f.get('password'));
+            // The server decides whether this account is an administrator.
+            await api('/api/auth/me').catch(async err => { await logout(); throw err; });
+            location.href = 'dashboard.html';
+        } catch (err) { document.querySelector('#loginError').textContent = signInError(err) }
+    });
+}
+if (location.pathname.endsWith('/dashboard.html')) {
+    initAdmin().catch(async e => {
+        if (e.status !== 401 && e.status !== 403) return toast(e.message);
+        await (await firebaseAuth).logout();
+        location.href = 'login.html';
+    });
+}
 let teams = [], players = [], matches = [], groups = [], faculties = [], state = {};
 function toast(msg) { const t = document.querySelector('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(t._timer); t._timer = setTimeout(() => t.hidden = true, 3000) }
 function modal(title, html) { document.querySelector('#modalTitle').textContent = title; document.querySelector('#modalBody').innerHTML = html; document.querySelector('#modal').classList.add('open') }
 function closeModal() { document.querySelector('#modal').classList.remove('open') }
-async function initAdmin() { const me = await api('/api/auth/me').catch(() => { throw new Error('authentication required') }); await refreshAll(); bindAdmin() }
-function bindAdmin() { document.querySelectorAll('.admin-nav button').forEach(b => b.onclick = () => { document.querySelectorAll('.admin-nav button').forEach(x => x.classList.remove('active')); b.classList.add('active'); document.querySelectorAll('.admin-panel').forEach(p => p.classList.remove('active')); document.querySelector('#' + b.dataset.panel).classList.add('active'); document.querySelector('#adminTitle').textContent = b.textContent.trim(); document.querySelector('.admin-sidebar').classList.remove('open') }); document.querySelector('#menuToggle')?.addEventListener('click', () => document.querySelector('.admin-sidebar').classList.toggle('open')); document.querySelector('#logoutBtn').onclick = async () => { await api('/api/auth/logout', { method: 'POST' }); location.href = 'login.html' }; document.querySelector('#modal').onclick = e => { if (e.target.id === 'modal') closeModal() }; document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => openAdd(b.dataset.add)); }
+async function initAdmin() { await api('/api/auth/me'); await refreshAll(); bindAdmin() }
+function bindAdmin() { document.querySelectorAll('.admin-nav button').forEach(b => b.onclick = () => { document.querySelectorAll('.admin-nav button').forEach(x => x.classList.remove('active')); b.classList.add('active'); document.querySelectorAll('.admin-panel').forEach(p => p.classList.remove('active')); document.querySelector('#' + b.dataset.panel).classList.add('active'); document.querySelector('#adminTitle').textContent = b.textContent.trim(); document.querySelector('.admin-sidebar').classList.remove('open') }); document.querySelector('#menuToggle')?.addEventListener('click', () => document.querySelector('.admin-sidebar').classList.toggle('open')); document.querySelector('#logoutBtn').onclick = async () => { await (await firebaseAuth).logout(); location.href = 'login.html' }; document.querySelector('#modal').onclick = e => { if (e.target.id === 'modal') closeModal() }; document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => openAdd(b.dataset.add)); }
 async function refreshAll() { await Promise.all([loadOverview(), loadTeams(), loadPlayers(), loadMatches(), loadGroups(), loadFaculties()]) }
 async function loadOverview() { const s = await api('/api/admin/overview'); const items = [['Teams', s.teams], ['Players', s.players], ['Matches', s.matches], ['Completed', s.completed], ['Upcoming', s.upcoming], ['Groups', s.groups]]; document.querySelector('#overviewStats').innerHTML = items.map(([l, v]) => `<div class="stat-card"><strong>${v}</strong><span>${l}</span></div>`).join('') }
 async function loadTeams() { teams = await api('/api/admin/teams'); document.querySelector('#teamRows').innerHTML = teams.map(t => `<tr><td><strong>${esc(t.name)}</strong></td><td>${esc(t.faculty)}</td><td>${esc(t.group || 'Unassigned')}</td><td><div class="table-actions"><button class="btn-small" onclick="editTeam(${t.id})">Edit</button><button class="btn-small btn-danger" onclick="deleteTeam(${t.id})">Delete</button></div></td></tr>`).join('') || '<tr><td colspan="4">No teams yet</td></tr>' }
