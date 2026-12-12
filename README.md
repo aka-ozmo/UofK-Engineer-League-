@@ -6,9 +6,8 @@ A complete Node.js, Express, SQLite and vanilla JavaScript football tournament p
 
 ```powershell
 npm install
-$env:ADMIN_PASSWORD = "choose-a-unique-password-of-at-least-12-characters"
 npm run seed
-Remove-Item Env:ADMIN_PASSWORD
+$env:ADMIN_UIDS = "firebase-user-uid-of-your-admin"
 npm start
 ```
 
@@ -16,11 +15,13 @@ Open http://localhost:3000
 
 ## Admin
 
-- Login: http://localhost:3000/admin/login.html
-- Username: `admin`
-- Password: the value supplied as `ADMIN_PASSWORD` when seeding a fresh database
+Admins sign in with Firebase Authentication at http://localhost:3000/admin/login.html
 
-Never commit the password or expose it in frontend code. The current local database already has its own admin password; changing `ADMIN_PASSWORD` only affects a fresh database seed.
+1. In the Firebase console (project `handasa-daouri`), open Authentication and enable Email/Password.
+2. Add the admin user and copy its User UID.
+3. Set `ADMIN_UIDS` to that UID before starting the server. Separate several UIDs with commas.
+
+Only the listed UIDs can sign in. Never commit passwords.
 
 ## Features
 

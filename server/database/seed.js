@@ -1,13 +1,8 @@
-const bcrypt = require('bcryptjs');
 const db = require('./db');
 
 async function seed() {
     const counts = await db.get('SELECT COUNT(*) c FROM teams');
     if (counts.c > 0) { console.log('Database already seeded'); return process.exit(0) }
-    const adminPassword = process.env.ADMIN_PASSWORD;
-    if (!adminPassword || adminPassword.length < 12) throw new Error('Set ADMIN_PASSWORD to a value with at least 12 characters before seeding.');
-    await db.run('DELETE FROM admins');
-    await db.run('INSERT INTO admins(username,password_hash,name) VALUES(?,?,?)', ['admin', await bcrypt.hash(adminPassword, 12), 'League Administrator']);
     const faculties = ['Electrical Engineering', 'Mechanical Engineering', 'Civil Engineering', 'Computer Engineering', 'Chemical Engineering', 'Architectural Engineering'];
     const facultyIds = [];
     for (const name of faculties) { const r = await db.run('INSERT INTO faculties(name,short_name,color) VALUES(?,?,?)', [name, name.split(' ')[0], '#155EEF']); facultyIds.push(r.id) }
@@ -20,7 +15,7 @@ async function seed() {
     for (let t = 0; t < teamIds.length; t++)for (let p = 0; p < 10; p++) await db.run('INSERT INTO players(team_id,full_name,jersey_number,position,photo) VALUES(?,?,?,?,?)', [teamIds[t], `${firstNames[(t * 10 + p) % firstNames.length]} ${lastNames[(t * 3 + p) % lastNames.length]}`, p + 1, positions[p], null]);
     const upcoming = [[teamIds[10], teamIds[11], 6, 'TBA', 'TBA'], [teamIds[0], teamIds[6], 1, 'TBA', 'TBA'], [teamIds[2], teamIds[8], 3, 'TBA', 'TBA'], [teamIds[4], teamIds[10], 5, 'TBA', 'TBA']];
     for (const [h, a, g, date, time] of upcoming) await db.run(`INSERT INTO matches(home_team_id,away_team_id,group_id,match_date,match_time,status) VALUES(?,?,?,?,?,'Upcoming')`, [h, a, g, date, time]);
-    console.log('Seed complete. Admin username: admin');
+    console.log('Seed complete.');
     process.exit(0);
 }
 seed().catch(e => { console.error(e); process.exit(1) });
