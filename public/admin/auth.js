@@ -16,5 +16,5 @@ export async function requireAdmin() {
     const user = auth.currentUser;
     if (!user) throw Object.assign(new Error('Please sign in'), { status: 401 });
     const admin = await getDoc(doc(getFirestore(app), 'admins', user.uid));
-    if (!admin.exists()) throw Object.assign(new Error('This account is not an administrator'), { status: 403 });
+    if (!admin.exists()) throw Object.assign(new Error(`This account is not an administrator. In Firestore, the admins collection needs a document with the ID: ${user.uid}`), { status: 403 });
 }
